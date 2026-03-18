@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thomas's Math Adventure</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.container {
+  width: 100%;
+  max-width: 500px;
+  padding: 20px;
+  text-align: center;
+}
+.card {
+  background: white;
+  border-radius: 24px;
+  padding: 32px 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  position: relative;
+  overflow: hidden;
+}
+h1 { font-size: 2em; color: #333; margin-bottom: 8px; }
+.subtitle { color: #888; font-size: 1.1em; margin-bottom: 24px; }
+.emoji-header { font-size: 3em; margin-bottom: 12px; }
+.problem {
+  font-size: 3em;
+  font-weight: 800;
+  color: #4a00e0;
+  margin: 20px 0;
+  animation: popIn 0.3s ease;
+}
+@keyframes popIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 20px 0;
+}
+.answer-btn {
+  font-size: 1.5em;
+  font-weight: 700;
+  padding: 18px;
+  border: 3px solid #e0e0e0;
+  border-radius: 16px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.15s;
+  color: #333;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.answer-btn:active { transform: scale(0.95); }
+.answer-btn:hover { border-color: #764ba2; background: #f8f0ff; }
+.answer-btn.correct {
+  background: #00c853;
+  border-color: #00c853;
+  color: white;
+  animation: pulse 0.4s;
+}
+.answer-btn.wrong {
+  background: #ff6b6b;
+  border-color: #ff6b6b;
+  color: white;
+  animation: shake 0.4s;
+}
+@keyframes pulse {
+  0%,100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+.stats {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 16px;
+  font-size: 1.1em;
+  font-weight: 600;
+  color: #555;
+}
+.stats span { display: flex; align-items: center; gap: 6px; }
+.level-bar {
+  height: 12px;
+  background: #eee;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.level-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f7971e, #ffd200);
+  border-radius: 6px;
+  transition: width 0.5s ease;
+}
+.level-label {
+  font-size: 0.95em;
+  color: #888;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.message {
+  font-size: 1.3em;
+  font-weight: 700;
+  min-height: 1.5em;
+  margin-top: 12px;
+  transition: opacity 0.3s;
+}
+.start-btn {
+  font-size: 1.4em;
+  font-weight: 700;
+  padding: 18px 48px;
+  border: none;
+  border-radius: 50px;
+  background: linear-gradient(135deg, #f7971e, #ffd200);
+  color: #333;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(247,151,30,0.4);
+  transition: transform 0.15s;
+}
+.start-btn:active { transform: scale(0.95); }
+.hidden { display: none !important; }
+.confetti-piece {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1000;
+  animation: confettiFall 1.2s ease-out forwards;
+}
+@keyframes confettiFall {
+  0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(80vh) rotate(720deg); }
+}
+.streak-fire { display: inline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Start Screen -->
+  <div class="card" id="startScreen">
+    <div class="emoji-header">🚀🧮✨</div>
+    <h1>Thomas's Math Adventure</h1>
+    <p class="subtitle">Become a multiplication master!</p>
+    <br>
+    <button class="start-btn" onclick="startGame()">Let's Go! 🎮</button>
+  </div>
+
+  <!-- Game Screen -->
+  <div class="card hidden" id="gameScreen">
+    <div class="stats">
+      <span>⭐ <span id="score">0</span></span>
+      <span class="streak-fire">🔥 <span id="streak">0</span></span>
+      <span>🏆 <span id="best">0</span></span>
+    </div>
+    <div class="level-label" id="levelLabel">Level 1 — Easy</div>
+    <div class="level-bar"><div class="level-fill" id="levelFill" style="width:0%"></div></div>
+    <div class="problem" id="problem"></div>
+    <div class="answers" id="answers"></div>
+    <div class="message" id="message">&nbsp;</div>
+  </div>
+</div>
+
+<script>
+const LEVELS = [
+  { name: 'Easy', factors: [2, 5, 10], needed: 8 },
+  { name: 'Getting Harder', factors: [2, 3, 4, 5, 10], needed: 10 },
+  { name: 'Tricky!', factors: [2, 3, 4, 5, 6, 7, 10], needed: 12 },
+  { name: 'Super Brain', factors: [3, 4, 6, 7, 8, 9], needed: 14 },
+  { name: 'Math Master', factors: [2,3,4,5,6,7,8,9,10,11,12], needed: 999 },
+];
+const CORRECT_MSGS = ['Amazing! 🎉','You got it! 💪','Super! 🌟','Awesome! 🚀','YES! 🔥','Genius! 🧠','Perfect! ✨','Wow! 🤩'];
+const WRONG_MSGS = ["Almost! Try the next one! 💪","So close! You've got this! 🌟","Keep going, you're learning! 🧠","No worries! Next one! 😊"];
+
+let score = 0, streak = 0, best = 0, level = 0, levelProgress = 0;
+let correctAnswer, locked = false;
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+function startGame() {
+  score = 0; streak = 0; level = 0; levelProgress = 0;
+  best = parseInt(localStorage.getItem('thomas_best') || '0');
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  updateStats();
+  nextProblem();
+}
+
+function nextProblem() {
+  locked = false;
+  const lv = LEVELS[Math.min(level, LEVELS.length - 1)];
+  const a = pick(lv.factors);
+  const b = randInt(1, 12);
+  correctAnswer = a * b;
+  document.getElementById('problem').textContent = `${a} × ${b}`;
+  document.getElementById('message').innerHTML = '&nbsp;';
+
+  // Generate 4 unique options including the correct one
+  const opts = new Set([correctAnswer]);
+  while (opts.size < 4) {
+    const off = randInt(-10, 10);
+    const v = correctAnswer + off;
+    if (v > 0 && v !== correctAnswer) opts.add(v);
+  }
+  const shuffled = [...opts].sort(() => Math.random() - 0.5);
+
+  const container = document.getElementById('answers');
+  container.innerHTML = '';
+  shuffled.forEach(v => {
+    const btn = document.createElement('button');
+    btn.className = 'answer-btn';
+    btn.textContent = v;
+    btn.onclick = () => checkAnswer(v, btn);
+    container.appendChild(btn);
+  });
+
+  document.getElementById('levelLabel').textContent = `Level ${level + 1} — ${lv.name}`;
+  document.getElementById('levelFill').style.width = `${(levelProgress / lv.needed) * 100}%`;
+}
+
+function checkAnswer(val, btn) {
+  if (locked) return;
+  locked = true;
+  const btns = document.querySelectorAll('.answer-btn');
+
+  if (val === correctAnswer) {
+    btn.classList.add('correct');
+    score++; streak++; levelProgress++;
+    if (streak > best) { best = streak; localStorage.setItem('thomas_best', best); }
+    document.getElementById('message').textContent = pick(CORRECT_MSGS);
+    confetti();
+
+    const lv = LEVELS[Math.min(level, LEVELS.length - 1)];
+    if (levelProgress >= lv.needed && level < LEVELS.length - 1) {
+      level++; levelProgress = 0;
+    }
+  } else {
+    btn.classList.add('wrong');
+    btns.forEach(b => { if (parseInt(b.textContent) === correctAnswer) b.classList.add('correct'); });
+    streak = 0;
+    document.getElementById('message').textContent = pick(WRONG_MSGS);
+  }
+  updateStats();
+  setTimeout(nextProblem, 1200);
+}
+
+function updateStats() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('streak').textContent = streak;
+  document.getElementById('best').textContent = best;
+}
+
+function confetti() {
+  const colors = ['#f7971e','#ffd200','#00c853','#2979ff','#e040fb','#ff1744'];
+  for (let i = 0; i < 30; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.top = '-10px';
+    el.style.background = pick(colors);
+    el.style.animationDuration = (0.8 + Math.random() * 0.8) + 's';
+    el.style.animationDelay = (Math.random() * 0.3) + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2000);
+  }
+}
+</script>
+</body>
+</html>
